@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>WhatsApp</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+  html, body { height: 100%; overflow: hidden; background: #0b141a; }
+
+  /* ---------- Pantalla de inicio (cebo) ---------- */
+  #app { height: 100%; display: flex; flex-direction: column; max-width: 480px; margin: 0 auto; position: relative; background: #0b141a; }
+
+  .topbar {
+    background: #1f2c34; color: #e9edef; display: flex; align-items: center;
+    padding: 10px 14px; gap: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.4); z-index: 5;
+  }
+  .topbar .back { font-size: 22px; color: #aebac1; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: #6a7175; display:flex; align-items:center; justify-content:center; font-size:20px; overflow:hidden; }
+  .topbar .name { font-size: 16px; font-weight: 600; line-height: 1.2; }
+  .topbar .status { font-size: 12px; color: #8696a0; }
+  .topbar .info { flex: 1; }
+  .topbar .icons { display:flex; gap:18px; color:#aebac1; font-size:18px; }
+
+  .chat {
+    flex: 1; overflow-y: auto; padding: 14px 10px;
+    background-color: #0b141a;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cpath d='M0 0h40v40H0z' fill='%230b141a'/%3E%3Ccircle cx='20' cy='20' r='1' fill='%23182229'/%3E%3C/svg%3E");
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .msg {
+    max-width: 78%; padding: 7px 10px 8px; border-radius: 8px; font-size: 14.5px;
+    line-height: 1.35; position: relative; word-wrap: break-word; color: #e9edef;
+    animation: pop .18s ease; box-shadow: 0 1px 1px rgba(0,0,0,.25);
+  }
+  @keyframes pop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .msg .time { font-size: 10.5px; color: #ffffff80; float: right; margin: 6px 0 -2px 10px; }
+  .in  { background: #1f2c34; align-self: flex-start; border-top-left-radius: 2px; }
+  .out { background: #005c4b; align-self: flex-end; border-top-right-radius: 2px; }
+  .out .time .tick { color:#53bdeb; margin-left:3px; }
+
+  .typing { display: flex; gap: 4px; padding: 12px 14px !important; }
+  .typing span { width: 7px; height: 7px; background: #8696a0; border-radius: 50%; animation: blink 1.2s infinite; }
+  .typing span:nth-child(2){ animation-delay:.2s } .typing span:nth-child(3){ animation-delay:.4s }
+  @keyframes blink { 0%,60%,100%{opacity:.3; transform:translateY(0)} 30%{opacity:1; transform:translateY(-3px)} }
+
+  .barra {
+    background:#1f2c34; padding:8px 10px; display:flex; align-items:center; gap:8px;
+  }
+  .barra .campo { flex:1; background:#2a3942; color:#8696a0; border-radius:22px; padding:11px 16px; font-size:14.5px; }
+  .barra .send { width:42px; height:42px; border-radius:50%; background:#00a884; display:flex; align-items:center; justify-content:center; color:#0b141a; font-size:20px; }
+
+  /* ---------- El susto ---------- */
+  #scare {
+    position: fixed; inset: 0; z-index: 9999; background: #000;
+    display: none; align-items: center; justify-content: center; overflow: hidden;
+  }
+  #scare img, #scare .face {
+    width: 100%; height: 100%; object-fit: cover;
+  }
+  .face {
+    background: radial-gradient(circle at 50% 42%, #3a0000 0%, #000 70%);
+    display:flex; align-items:center; justify-content:center; position:relative;
+  }
+  .face .emoji { font-size: 46vmin; line-height:1; filter: drop-shadow(0 0 30px #f00); animation: zoom .35s ease-out; }
+  @keyframes zoom { from { transform: scale(.2); } to { transform: scale(1); } }
+  .shake { animation: shake .07s infinite; }
+  @keyframes shake { 0%{transform:translate(2px,-3px) rotate(-1deg)} 50%{transform:translate(-3px,2px) rotate(1deg)} 100%{transform:translate(3px,3px) rotate(0)} }
+
+  #scareText {
+    position:absolute; bottom:8%; left:0; right:0; text-align:center;
+    color:#ff2a2a; font-size:7vmin; font-weight:800; letter-spacing:1px;
+    text-shadow:0 0 12px #f00; font-family: 'Segoe UI', sans-serif;
+  }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div class="topbar">
+    <span class="back">‹</span>
+    <div class="avatar">👤</div>
+    <div class="info">
+      <div class="name">Número desconocido</div>
+      <div class="status" id="hdrStatus">en línea</div>
+    </div>
+    <div class="icons"><span>📹</span><span>📞</span><span>⋮</span></div>
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <div class="barra">
+    <div class="campo">Escribe un mensaje…</div>
+    <div class="send">➤</div>
+  </div>
+</div>
+
+<div id="scare">
+  <div class="face">
+    <div class="emoji">😈</div>
+    <div id="scareText">¡TE ASUSTÉ! 👻</div>
+  </div>
+</div>
+
+<script>
+const chat = document.getElementById('chat');
+const hdr  = document.getElementById('hdrStatus');
+
+// Guion de la conversación. tipo: 'in' = ellos, 'out' = tú.
+// d = cuánto "escriben" antes de aparecer (ms)
+const guion = [
+  { tipo:'in',  txt:'Hola... ¿estás ahí?',                       d:1400 },
+  { tipo:'out', txt:'¿Quién es?',                                 d:600  },
+  { tipo:'in',  txt:'Llevo rato observándote 👀',                 d:2200 },
+  { tipo:'in',  txt:'Sé que estás solo/a ahora mismo',            d:2000 },
+  { tipo:'out', txt:'jajaja ya basta, ¿quién eres?',              d:700  },
+  { tipo:'in',  txt:'Mira detrás de ti...',                       d:2600 },
+  { tipo:'in',  txt:'No es broma. Date la vuelta.',               d:2400 },
+  { tipo:'in',  txt:'Te lo dije 😏',                              d:2800, scare:true },
+];
+
+function ahora(){
+  const d = new Date();
+  return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');
+}
+
+function burbuja(tipo, txt){
+  const div = document.createElement('div');
+  div.className = 'msg ' + tipo;
+  div.innerHTML = txt + '<span class="time">'+ahora()+(tipo==='out'?'<span class="tick">✓✓</span>':'')+'</span>';
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function typing(mostrar){
+  let t = document.getElementById('typingBubble');
+  if(mostrar){
+    if(t) return;
+    t = document.createElement('div');
+    t.id = 'typingBubble';
+    t.className = 'msg in typing';
+    t.innerHTML = '<span></span><span></span><span></span>';
+    chat.appendChild(t);
+    hdr.textContent = 'escribiendo…';
+    chat.scrollTop = chat.scrollHeight;
+  } else if(t){ t.remove(); hdr.textContent = 'en línea'; }
+}
+
+// ---- Sonido del susto generado en vivo (sin archivos externos) ----
+function gritar(){
+  try{
+    const ac = new (window.AudioContext||window.webkitAudioContext)();
+    const dur = 1.6;
+    // ruido tipo "scream" + sirena descendente
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(900, ac.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(120, ac.currentTime+dur);
+    gain.gain.setValueAtTime(0.0001, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.5, ac.currentTime+0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime+dur);
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.start(); osc.stop(ac.currentTime+dur);
+
+    // capa de ruido blanco
+    const buf = ac.createBuffer(1, ac.sampleRate*dur, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for(let i=0;i<data.length;i++) data[i] = (Math.random()*2-1) * (1 - i/data.length);
+    const noise = ac.createBufferSource(); noise.buffer = buf;
+    const ng = ac.createGain(); ng.gain.value = 0.35;
+    noise.connect(ng); ng.connect(ac.destination); noise.start();
+  }catch(e){ /* algunos navegadores bloquean audio, no pasa nada */ }
+}
+
+function vibrar(){
+  if(navigator.vibrate) navigator.vibrate([400,80,400,80,600]);
+}
+
+function susto(){
+  const s = document.getElementById('scare');
+  s.style.display = 'flex';
+  s.classList.add('shake');
+  document.body.style.background = '#000';
+  gritar();
+  vibrar();
+  // intentar pantalla completa para máximo efecto
+  try{ document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); }catch(e){}
+  setTimeout(()=>{ s.classList.remove('shake'); }, 1200);
+}
+
+// ---- Reproducir el guion ----
+let i = 0;
+function paso(){
+  if(i >= guion.length) return;
+  const m = guion[i];
+  if(m.tipo === 'in'){
+    typing(true);
+    setTimeout(()=>{
+      typing(false);
+      burbuja('in', m.txt);
+      if(m.scare){ setTimeout(susto, 700); }
+      i++; setTimeout(paso, 800);
+    }, m.d);
+  } else {
+    // mensaje tuyo: aparece más rápido
+    setTimeout(()=>{
+      burbuja('out', m.txt);
+      i++; setTimeout(paso, m.d);
+    }, 500);
+  }
+}
+
+// arranca tras un momentito (y desbloquea audio con el primer toque)
+window.addEventListener('click', ()=>{ try{ new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }, { once:true });
+setTimeout(paso, 1200);
+</script>
+</body>
+</html>

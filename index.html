@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>⚠ Sistema</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{height:100%;overflow:hidden;background:#0a3d62;}
+  /* fondo tipo "pantalla azul" / escritorio en pánico */
+  body{
+    background: repeating-linear-gradient(45deg,#0a3d62,#0a3d62 40px,#0c4a76 40px,#0c4a76 80px);
+    animation: bgflash 1.2s infinite alternate;
+  }
+  @keyframes bgflash{from{filter:brightness(1)}to{filter:brightness(1.25) hue-rotate(15deg)}}
+
+  #stage{position:fixed;inset:0;overflow:hidden;}
+
+  .popup{
+    position:absolute; width:300px; max-width:88vw;
+    background:#f0f0f0; border:1px solid #888; border-radius:6px;
+    box-shadow:0 12px 40px rgba(0,0,0,.6);
+    animation: appear .18s ease;
+  }
+  @keyframes appear{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+  .titlebar{
+    background:linear-gradient(#d33,#a00); color:#fff; padding:8px 10px;
+    font-size:14px; font-weight:700; display:flex; align-items:center; justify-content:space-between;
+    border-radius:6px 6px 0 0;
+  }
+  .titlebar .x{width:22px;height:22px;background:#fff3;border-radius:3px;display:flex;align-items:center;justify-content:center;font-weight:700}
+  .body{padding:16px 14px;display:flex;gap:12px;align-items:flex-start}
+  .body .ico{font-size:34px;flex-shrink:0}
+  .body .txt{font-size:13.5px;color:#111;line-height:1.45}
+  .btns{display:flex;gap:8px;justify-content:flex-end;padding:0 14px 14px}
+  .btn{
+    padding:7px 16px;font-size:13px;border:1px solid #999;border-radius:4px;
+    background:linear-gradient(#fff,#e2e2e2);cursor:pointer;color:#111;font-weight:600;
+  }
+  .btn:active{background:#ddd}
+
+  /* contador de "infección" */
+  #hud{
+    position:fixed;top:0;left:0;right:0;z-index:50;text-align:center;
+    background:#000a;color:#0f0;font-family:monospace;font-size:13px;padding:6px;
+    letter-spacing:1px;text-shadow:0 0 6px #0f0;
+  }
+
+  /* ---- Susto / reveal ---- */
+  #scare{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:#000;flex-direction:column}
+  #scare .emoji{font-size:42vmin;filter:drop-shadow(0 0 30px red);animation:zoom .3s}
+  @keyframes zoom{from{transform:scale(.2)}to{transform:scale(1)}}
+  .shake{animation:shake .07s infinite}
+  @keyframes shake{0%{transform:translate(3px,-4px)}50%{transform:translate(-4px,3px)}100%{transform:translate(4px,4px)}}
+
+  #reveal{position:fixed;inset:0;z-index:99999;display:none;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(circle,#1a1a2e,#000);color:#fff;text-align:center;padding:30px}
+  #reveal h1{font-size:14vmin;animation:bounce .6s infinite alternate}
+  @keyframes bounce{from{transform:translateY(0) rotate(-3deg)}to{transform:translateY(-18px) rotate(3deg)}}
+  #reveal p{font-size:5.5vmin;margin-top:18px;opacity:.9}
+  #reveal small{margin-top:24px;font-size:3.6vmin;opacity:.6}
+</style>
+</head>
+<body>
+
+<div id="hud">⚠ INFECTANDO SISTEMA... <span id="pct">0</span>% — ARCHIVOS COMPROMETIDOS: <span id="files">0</span></div>
+<div id="stage"></div>
+
+<div id="scare">
+  <div class="emoji">😈</div>
+</div>
+
+<div id="reveal">
+  <h1>😂 ¡ES BROMA!</h1>
+  <p>Tu celular está perfecto 👌<br>Te asustaste, admítelo 👻</p>
+  <small>(toca la pantalla para cerrar)</small>
+</div>
+
+<script>
+const stage = document.getElementById('stage');
+const elPct = document.getElementById('pct');
+const elFiles = document.getElementById('files');
+
+// Mensajes graciosos para los popups
+const mensajes = [
+  "Hola Internauta, soy el VIRUS 🦠. Veo que tienes una tostadora de PC que no me sirve ni para una botnet... pásame tu cuenta para consignarte alguito.",
+  "ERROR 0x666: Se detectó un humano frente a la pantalla. Esto es inaceptable.",
+  "Tu teléfono ha sido seleccionado para auto-destruirse en 3... 2...",
+  "Estoy descargando todas tus fotos vergonzosas 📸... incluida ESA.",
+  "He tomado control de tu cámara frontal. Sonríe 😬📷",
+  "Eliminando la carpeta 'Descargas'... y tu dignidad.",
+  "Reenviando tu historial de búsqueda a tu mamá 📤👩",
+  "Tu batería ahora trabaja para mí ⚡😈",
+];
+
+let pct = 0, files = 0, popupCount = 0;
+const W = ()=>window.innerWidth, H = ()=>window.innerHeight;
+
+function vibrar(p){ if(navigator.vibrate) navigator.vibrate(p); }
+
+function pitido(){
+  try{
+    const ac=new (AudioContext||webkitAudioContext)();
+    const o=ac.createOscillator(), g=ac.createGain();
+    o.type='square'; o.frequency.value=180+Math.random()*120;
+    g.gain.setValueAtTime(.15,ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+.18);
+    o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.18);
+  }catch(e){}
+}
+
+function crearPopup(){
+  popupCount++;
+  const msg = mensajes[(popupCount-1) % mensajes.length];
+  const d = document.createElement('div');
+  d.className = 'popup';
+  d.style.left = Math.random()*Math.max(0,(W()-300)) + 'px';
+  d.style.top  = (40 + Math.random()*Math.max(0,(H()-260))) + 'px';
+  d.style.zIndex = 10 + popupCount;
+  d.innerHTML = `
+    <div class="titlebar"><span>⚠ Alerta de Virus</span><span class="x">×</span></div>
+    <div class="body"><div class="ico">❌</div><div class="txt">${msg}</div></div>
+    <div class="btns">
+      <button class="btn">Sí</button>
+      <button class="btn">No</button>
+      <button class="btn">Cancelar</button>
+    </div>`;
+  stage.appendChild(d);
+  pitido(); vibrar(80);
+
+  // Cualquier botón o la X: en vez de cerrar, ¡abre MÁS popups! 😈
+  d.querySelectorAll('.btn, .x').forEach(b=>{
+    b.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      // el botón "escapa" un poquito
+      if(popupCount < 9){ crearPopup(); crearPopup(); }
+      vibrar([50,30,50]);
+    });
+    // que el botón huya del dedo al tocarlo
+    b.addEventListener('touchstart', (e)=>{
+      e.preventDefault();
+      b.style.transform = `translate(${(Math.random()*60-30)}px,${(Math.random()*40-20)}px)`;
+      e.stopPropagation();
+      if(popupCount < 9){ crearPopup(); }
+    },{passive:false});
+  });
+}
+
+// "Carga" de infección
+const timer = setInterval(()=>{
+  pct = Math.min(100, pct + Math.floor(Math.random()*9)+3);
+  files += Math.floor(Math.random()*340)+50;
+  elPct.textContent = pct;
+  elFiles.textContent = files;
+  if(pct>=100){ clearInterval(timer); dispararSusto(); }
+}, 350);
+
+// Lluvia de popups
+let p = 0;
+const popTimer = setInterval(()=>{
+  crearPopup();
+  p++;
+  if(p>=6) clearInterval(popTimer);
+}, 700);
+
+function gritar(){
+  try{
+    const ac=new (AudioContext||webkitAudioContext)();
+    const dur=1.6, o=ac.createOscillator(), g=ac.createGain();
+    o.type='sawtooth';
+    o.frequency.setValueAtTime(950,ac.currentTime);
+    o.frequency.exponentialRampToValueAtTime(110,ac.currentTime+dur);
+    g.gain.setValueAtTime(.0001,ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(.6,ac.currentTime+.02);
+    g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+dur);
+    o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+dur);
+    const buf=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate),dd=buf.getChannelData(0);
+    for(let i=0;i<dd.length;i++) dd[i]=(Math.random()*2-1)*(1-i/dd.length);
+    const n=ac.createBufferSource();n.buffer=buf;const ng=ac.createGain();ng.gain.value=.4;
+    n.connect(ng);ng.connect(ac.destination);n.start();
+  }catch(e){}
+}
+
+function dispararSusto(){
+  document.getElementById('hud').style.display='none';
+  stage.style.display='none';
+  const s=document.getElementById('scare');
+  s.style.display='flex'; s.classList.add('shake');
+  gritar(); vibrar([500,100,500,100,800]);
+  try{ document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); }catch(e){}
+  setTimeout(()=>{
+    s.style.display='none';
+    document.getElementById('reveal').style.display='flex';
+  }, 1600);
+}
+
+// cerrar broma
+document.getElementById('reveal').addEventListener('click', ()=>{
+  document.getElementById('reveal').style.display='none';
+  try{ document.exitFullscreen && document.exitFullscreen(); }catch(e){}
+});
+
+// desbloquear audio con el primer toque + pantalla completa
+function unlock(){ try{ new (AudioContext||webkitAudioContext)(); }catch(e){}
+  try{ document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); }catch(e){} }
+window.addEventListener('touchstart', unlock, {once:true});
+window.addEventListener('click', unlock, {once:true});
+</script>
+</body>
+</html>
